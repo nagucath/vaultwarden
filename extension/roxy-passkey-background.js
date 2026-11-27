@@ -1,7 +1,8 @@
 (() => {
   if (globalThis.__roxyPasskeySetupInstalled) return;
   globalThis.__roxyPasskeySetupInstalled = true;
-  const trustedOrigin = "https://incus.tail5ced8c.ts.net:8444";
+  const trustedOrigin = globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN;
+  if (!trustedOrigin) throw new Error("Passkey server origin is not configured.");
 
   function readOnce(observable) {
     return new Promise((resolve, reject) => {

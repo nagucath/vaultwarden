@@ -1,5 +1,5 @@
 (() => {
-  const trustedOrigin = "https://incus.tail5ced8c.ts.net:8444";
+  const trustedOrigin = globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN;
   if (location.origin !== trustedOrigin || location.pathname !== "/passkey-unlock-setup") return;
   if (globalThis.__roxyPasskeyBridgeInstalled) return;
   globalThis.__roxyPasskeyBridgeInstalled = true;

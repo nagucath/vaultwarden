@@ -6,8 +6,12 @@ const cache=path.join(require('node:os').homedir(),'Library/Application Support/
 const extensionRoot=path.join(cache,'RoxyExtensions/w_42071/nngceckbapebfimnlniiiahkandclblb');
 const autofillBundle=path.join(extensionRoot,'popup/main.js');
 const passkeyAssets=path.join(__dirname,'roxy-bitwarden-passkey');
-function patchPasskeySetup(root=extensionRoot,assets=passkeyAssets){
+function patchPasskeySetup(root=extensionRoot,assets=passkeyAssets,serverUrl){
  if(!fs.existsSync(root)||!fs.existsSync(assets))return false;
+ const configuredUrl=serverUrl||JSON.parse(fs.readFileSync(path.join(path.dirname(base),'roxy-user-api.json'),'utf8')).server;
+ const server=new URL(configuredUrl);
+ if(server.protocol!=='https:')throw Error('Passkey setup requires an HTTPS server');
+ const origin=server.origin;
  let changed=false;
  function write(file,content){
   if(fs.existsSync(file)&&fs.readFileSync(file,'utf8')===content)return;
@@ -17,12 +21,14 @@ function patchPasskeySetup(root=extensionRoot,assets=passkeyAssets){
  }
  for(const name of ['roxy-passkey-background.js','roxy-passkey-bridge.js']){
   const destination=name.includes('bridge')?path.join(root,'content',name):path.join(root,name);
-  write(destination,fs.readFileSync(path.join(assets,name),'utf8'));
+  write(destination,'globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN='+JSON.stringify(origin)+';\n'+fs.readFileSync(path.join(assets,name),'utf8'));
  }
  const manifestFile=path.join(root,'manifest.json');
  const manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
- if(!manifest.content_scripts.some(entry=>entry.js?.includes('content/roxy-passkey-bridge.js'))){
-  manifest.content_scripts.push({all_frames:false,matches:['https://incus.tail5ced8c.ts.net/*'],js:['content/roxy-passkey-bridge.js'],run_at:'document_start'});
+ const bridge={all_frames:false,matches:['https://'+server.hostname+'/*'],js:['content/roxy-passkey-bridge.js'],run_at:'document_start'};
+ const existingBridge=manifest.content_scripts.findIndex(entry=>entry.js?.includes('content/roxy-passkey-bridge.js'));
+ if(existingBridge<0||JSON.stringify(manifest.content_scripts[existingBridge])!==JSON.stringify(bridge)){
+  if(existingBridge<0)manifest.content_scripts.push(bridge);else manifest.content_scripts[existingBridge]=bridge;
   write(manifestFile,JSON.stringify(manifest,null,2)+'\n');
  }
  const backgroundFile=path.join(root,'background.js');
