@@ -1,7 +1,7 @@
 (() => {
-  if (globalThis.__roxyPasskeySetupInstalled === "v2") return;
+  if (globalThis.__roxyPasskeySetupInstalled === "v3") return;
   if (globalThis.__roxyPasskeySetupListener) chrome.runtime.onMessage.removeListener(globalThis.__roxyPasskeySetupListener);
-  globalThis.__roxyPasskeySetupInstalled = "v2";
+  globalThis.__roxyPasskeySetupInstalled = "v3";
   const trustedOrigin = globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN;
   if (!trustedOrigin) throw new Error("Passkey server origin is not configured.");
 
@@ -53,7 +53,14 @@
     if (new URL(environment.getWebVaultUrl()).origin !== trustedOrigin) {
       throw new Error("当前 Bitwarden 账号不属于此服务器。");
     }
-    const prepared = globalThis.__roxyPasskeyEnrollment;
+    let prepared = globalThis.__roxyPasskeyEnrollment;
+    if (message.action === "register") {
+      const clientData = message.payload?.deviceResponse?.response?.clientDataJson;
+      if (typeof clientData !== "string" || clientData.length > 16384) throw new Error("注册响应无效。");
+      const challenge = JSON.parse(new TextDecoder().decode(decodeBase64Url(clientData))).challenge;
+      prepared = [prepared, ...(globalThis.__roxyPasskeyPreviousEnrollments || [])]
+        .find((item) => item?.userId === userId && item.expiresAt > Date.now() && item.options?.challenge === challenge);
+    }
     const ready = prepared?.userId === userId && prepared.expiresAt > Date.now();
 
     if (message.action === "list") {
@@ -101,6 +108,7 @@
       encryptedUserKey: encryptedUserKey.toJSON(),
     }, userId, true);
     globalThis.__roxyPasskeyEnrollment = null;
+    globalThis.__roxyPasskeyPreviousEnrollments = [];
     let synced = false;
     try {
       synced = await Promise.race([
