@@ -1,0 +1,20 @@
+{
+  "registration": {
+    "enabled": true,
+    "prfBytes": 32,
+    "origin": "http://localhost:18111"
+  },
+  "storage": {
+    "prfStatus": 0,
+    "options": 1,
+    "credentialMatches": true
+  },
+  "loginAndUnlock": {
+    "samePrf": true,
+    "macValid": true,
+    "userKeyMatches": true,
+    "loginHasToken": true,
+    "replayRejected": true,
+    "credentialMatches": true
+  }
+}

@@ -32,6 +32,8 @@ pub fn routes() -> Vec<Route> {
     let mut routes = routes![attachments, alive, alive_head, static_files];
     if CONFIG.web_vault_enabled() {
         routes.append(&mut routes![
+            passkey_unlock_setup,
+            passkey_unlock_setup_script,
             web_index,
             web_index_direct,
             web_index_head,
@@ -48,6 +50,16 @@ pub fn routes() -> Vec<Route> {
     }
 
     routes
+}
+
+#[get("/passkey-unlock-setup")]
+fn passkey_unlock_setup() -> Html<&'static str> {
+    Html(include_str!("passkey_unlock_setup.html"))
+}
+
+#[get("/passkey-unlock-setup.js")]
+fn passkey_unlock_setup_script() -> (ContentType, &'static str) {
+    (ContentType::JavaScript, include_str!("passkey_unlock_setup.js"))
 }
 
 pub fn catchers() -> Vec<Catcher> {
