@@ -1,6 +1,7 @@
 (() => {
-  if (globalThis.__roxyPasskeySetupInstalled) return;
-  globalThis.__roxyPasskeySetupInstalled = true;
+  if (globalThis.__roxyPasskeySetupInstalled === "v2") return;
+  if (globalThis.__roxyPasskeySetupListener) chrome.runtime.onMessage.removeListener(globalThis.__roxyPasskeySetupListener);
+  globalThis.__roxyPasskeySetupInstalled = "v2";
   const trustedOrigin = globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN;
   if (!trustedOrigin) throw new Error("Passkey server origin is not configured.");
 
@@ -100,15 +101,25 @@
       encryptedUserKey: encryptedUserKey.toJSON(),
     }, userId, true);
     globalThis.__roxyPasskeyEnrollment = null;
-    await app.syncService.fullSync(true);
-    return { registered: true, prfStatus: credential.prfStatus };
+    let synced = false;
+    try {
+      synced = await Promise.race([
+        app.syncService.fullSync(true),
+        new Promise((resolve) => setTimeout(() => resolve(false), 5000)),
+      ]);
+    } catch (_) {
+      // The verified credential is already saved. A subsequent normal sync can load it.
+    }
+    return { registered: true, prfStatus: credential.prfStatus, synced: !!synced };
   }
 
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const listener = (message, sender, sendResponse) => {
     if (message?.type !== "roxy-passkey-prf") return false;
     run(message, sender)
       .then((result) => sendResponse({ ok: true, result }))
       .catch((error) => sendResponse({ ok: false, error: error?.message || "Passkey 操作失败。" }));
     return true;
-  });
+  };
+  globalThis.__roxyPasskeySetupListener = listener;
+  chrome.runtime.onMessage.addListener(listener);
 })();
