@@ -68,10 +68,10 @@
       publicKey.extensions = { prf: { eval: { first: prfSalt } } };
       publicKey.authenticatorSelection = {
         ...publicKey.authenticatorSelection,
-        authenticatorAttachment: "platform",
         residentKey: "required",
         userVerification: "required",
       };
+      delete publicKey.authenticatorSelection.authenticatorAttachment;
       const credential = await navigator.credentials.create({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error("系统没有返回 Passkey。");
       const prf = credential.getClientExtensionResults().prf;

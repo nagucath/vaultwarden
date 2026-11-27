@@ -19,12 +19,18 @@ function patchPasskeySetup(root=extensionRoot,assets=passkeyAssets,serverUrl){
   fs.writeFileSync(temporary,content,{mode:fs.existsSync(file)?fs.statSync(file).mode&0o777:0o600});
   fs.renameSync(temporary,file);changed=true;
  }
- for(const name of ['roxy-passkey-background.js','roxy-passkey-bridge.js']){
-  const destination=name.includes('bridge')?path.join(root,'content',name):path.join(root,name);
+ for(const name of ['roxy-passkey-background.js','roxy-passkey-bridge.js','roxy-passkey-native.js']){
+  const destination=name.includes('background')?path.join(root,name):path.join(root,'content',name);
   write(destination,'globalThis.ROXY_PASSKEY_TRUSTED_ORIGIN='+JSON.stringify(origin)+';\n'+fs.readFileSync(path.join(assets,name),'utf8'));
  }
  const manifestFile=path.join(root,'manifest.json');
  const manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));
+ const nativeFix={all_frames:false,matches:['https://'+server.hostname+'/*'],js:['content/roxy-passkey-native.js'],run_at:'document_start',world:'MAIN'};
+ const existingNative=manifest.content_scripts.findIndex(entry=>entry.js?.includes('content/roxy-passkey-native.js'));
+ if(existingNative<0||JSON.stringify(manifest.content_scripts[existingNative])!==JSON.stringify(nativeFix)){
+  if(existingNative<0)manifest.content_scripts.push(nativeFix);else manifest.content_scripts[existingNative]=nativeFix;
+  write(manifestFile,JSON.stringify(manifest,null,2)+'\n');
+ }
  const bridge={all_frames:false,matches:['https://'+server.hostname+'/*'],js:['content/roxy-passkey-bridge.js'],run_at:'document_start'};
  const existingBridge=manifest.content_scripts.findIndex(entry=>entry.js?.includes('content/roxy-passkey-bridge.js'));
  if(existingBridge<0||JSON.stringify(manifest.content_scripts[existingBridge])!==JSON.stringify(bridge)){
